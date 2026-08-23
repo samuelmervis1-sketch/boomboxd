@@ -175,12 +175,17 @@ export const discoverApi = {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
     const { data, error } = await supabase
       .from('ratings')
-      .select('album_id, album_name, album_artist, album_image, spotify_track_id, track_name')
+      .select('album_id, album_name, album_artist, album_image, spotify_track_id, track_name, created_at')
       .gte('created_at', since)
+      // Newest first. PostgREST caps an unordered select at its max-rows
+      // setting, so without this the rows that survive truncation are chosen
+      // arbitrarily — with it, what's kept is the most recent activity,
+      // which is what this aggregate is about.
+      .order('created_at', { ascending: false })
 
     if (error) throw error
 
-    const byItem = new Map<string, TrendingItem>()
+    const byItem = new Map<string, TrendingItem & { lastRatedAt: number }>()
     for (const r of data ?? []) {
       const isTrack = !!r.spotify_track_id
       const key = isTrack ? `track:${r.spotify_track_id}` : `album:${r.album_id}`
@@ -192,17 +197,27 @@ export const discoverApi = {
         artist: r.album_artist,
         image: r.album_image,
         ratingCount: 0,
+        lastRatedAt: 0,
       }
       cur.ratingCount += 1
+      cur.lastRatedAt = Math.max(cur.lastRatedAt, new Date(r.created_at).getTime())
       byItem.set(key, cur)
     }
 
     // Filtered before the slice, so a type-scoped row still fills up rather
     // than showing whatever survived a cut made across both types.
+    //
+    // The recency tie-break is load-bearing, not a nicety: most items in a
+    // typical window have exactly one rating, so the count comparison alone
+    // leaves a large tie that `sort` resolves by insertion order — i.e. by
+    // whatever order Postgres happened to return. A just-rated item then had
+    // no better chance of appearing than a week-old one, which is precisely
+    // backwards for a row labelled "trending".
     return [...byItem.values()]
       .filter(i => matchesType(i.type, type))
-      .sort((a, b) => b.ratingCount - a.ratingCount)
+      .sort((a, b) => b.ratingCount - a.ratingCount || b.lastRatedAt - a.lastRatedAt)
       .slice(0, limit)
+      .map(({ lastRatedAt: _lastRatedAt, ...rest }) => rest)
   },
 
   // "You may also like": finds other users who rated the same albums/songs
@@ -345,12 +360,15 @@ export const discoverApi = {
 
     const { data, error } = await supabase
       .from('ratings')
-      .select('album_id, album_name, album_artist, album_image, spotify_track_id, track_name, rating')
+      .select('album_id, album_name, album_artist, album_image, spotify_track_id, track_name, rating, created_at')
       .gte('created_at', monthStart)
+      // Same reason as getTrending: makes row truncation deterministic
+      // rather than leaving it to the planner.
+      .order('created_at', { ascending: false })
 
     if (error) throw error
 
-    const byItem = new Map<string, RankedItem & { sum: number }>()
+    const byItem = new Map<string, RankedItem & { sum: number; lastRatedAt: number }>()
     for (const r of data ?? []) {
       const isTrack = !!r.spotify_track_id
       const key = isTrack ? `track:${r.spotify_track_id}` : `album:${r.album_id}`
@@ -364,18 +382,25 @@ export const discoverApi = {
         sum: 0,
         avgRating: 0,
         ratingCount: 0,
+        lastRatedAt: 0,
       }
       cur.sum += r.rating
       cur.ratingCount += 1
+      cur.lastRatedAt = Math.max(cur.lastRatedAt, new Date(r.created_at).getTime())
       byItem.set(key, cur)
     }
 
+    // Averages tie constantly (a wall of 5.0s), so recency decides the order
+    // among equals instead of Postgres's row order.
     return [...byItem.values()]
       .filter(i => i.ratingCount >= minRatings && matchesType(i.type, type))
       .map(i => ({ ...i, avgRating: i.sum / i.ratingCount }))
-      .sort((a, b) => b.avgRating - a.avgRating || b.ratingCount - a.ratingCount)
+      .sort((a, b) =>
+        b.avgRating - a.avgRating ||
+        b.ratingCount - a.ratingCount ||
+        b.lastRatedAt - a.lastRatedAt)
       .slice(0, limit)
-      .map(({ sum: _sum, ...rest }) => rest)
+      .map(({ sum: _sum, lastRatedAt: _lastRatedAt, ...rest }) => rest)
   },
 
   // Everything the "Your stats" card needs, from one read of the user's
