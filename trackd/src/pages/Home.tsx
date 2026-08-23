@@ -14,6 +14,8 @@ import {
   type UserStats,
 } from '../lib/discoverApi'
 import { formatDuration } from '../lib/format'
+import { describeError } from '../lib/errorMessage'
+import type { RatingFilterMode } from '../lib/ratingFilter'
 import RatingModal from '../components/RatingModal'
 import AlbumArt from '../components/AlbumArt'
 import Seo from '../components/Seo'
@@ -213,30 +215,46 @@ export default function Home() {
     return () => subscription.unsubscribe()
   }, [])
 
+  // These sections are hidden once a search is under way. Depending on this
+  // boolean instead of the raw `query` matters: `query` changes on every
+  // keystroke, so the effects below used to refire (and race each other) on
+  // each character typed before the 2-char search threshold was crossed.
+  const browsing = Boolean(user) && query.trim().length < 2
+  const userId = user?.id
+  // The Songs/Albums toggle scopes the whole page, not just search results.
+  const sectionType: RatingFilterMode = tab === 'songs' ? 'songs' : 'albums'
+
   // Trending row only makes sense before a search is typed, and only for
   // signed-in users (signed-out users can't search at all yet).
   useEffect(() => {
-    if (!user || query.trim().length >= 2) return
+    if (!browsing) return
     let cancelled = false
     setTrendingLoading(true)
-    discoverApi.getTrending(12, 7)
+    discoverApi.getTrending(12, 7, sectionType)
       .then(items => { if (!cancelled) setTrending(items) })
-      .catch(() => { if (!cancelled) setTrending([]) })
+      .catch(e => {
+        if (cancelled) return
+        describeError(e, 'Could not load trending')
+        setTrending([])
+      })
       .finally(() => { if (!cancelled) setTrendingLoading(false) })
     return () => { cancelled = true }
-  }, [user, query])
+  }, [browsing, userId, sectionType])
 
-  // Everything below the search box. Loads once per signed-in visit while
-  // the query is empty; a search replaces the whole area anyway.
+  // Everything below the search box, reloaded when the type filter changes.
   useEffect(() => {
-    if (!user || query.trim().length >= 2) return
+    if (!browsing || !userId) return
     let cancelled = false
     setSectionsLoading(true)
+    // Each call keeps its own catch so one failing section can't blank the
+    // other three — but the failure is logged rather than swallowed, which
+    // is what previously made an empty section indistinguishable from a
+    // genuinely empty one.
     Promise.all([
-      discoverApi.getFeaturedAlbum(2).catch(() => null),
-      discoverApi.getRecentlyReviewed(6).catch(() => []),
-      discoverApi.getTopRatedThisMonth(5, 2).catch(() => []),
-      discoverApi.getUserStats(user.id).catch(() => null),
+      discoverApi.getFeaturedAlbum(2).catch(e => { describeError(e, 'Could not load featured album'); return null }),
+      discoverApi.getRecentlyReviewed(6, sectionType).catch(e => { describeError(e, 'Could not load recently reviewed'); return [] }),
+      discoverApi.getTopRatedThisMonth(5, 2, sectionType).catch(e => { describeError(e, 'Could not load top rated this month'); return [] }),
+      discoverApi.getUserStats(userId, sectionType).catch(e => { describeError(e, 'Could not load your stats'); return null }),
     ])
       .then(([feat, reviews, month, userStats]) => {
         if (cancelled) return
@@ -245,17 +263,27 @@ export default function Home() {
         setMonthTop(month)
         setStats(userStats)
       })
-      .finally(() => { if (!cancelled) setSectionsLoading(false) })
+      // Not guarded on `cancelled`: leaving this true when a run is
+      // superseded is what previously stranded the sections on skeletons.
+      .finally(() => setSectionsLoading(false))
     return () => { cancelled = true }
-  }, [user, query])
+  }, [browsing, userId, sectionType])
 
-  // Names for the Recently Reviewed cards
+  // Names for the Recently Reviewed cards. Cancellation matters here too —
+  // without it a slower earlier request could land after a newer one and
+  // repaint the cards with the previous batch's names.
   useEffect(() => {
     const ids = [...new Set(recentReviews.map(r => r.user_id))]
     if (ids.length === 0) { setReviewerProfiles({}); return }
+    let cancelled = false
     profilesApi.getProfiles(ids)
-      .then(ps => setReviewerProfiles(Object.fromEntries(ps.map(p => [p.id, p]))))
-      .catch(() => setReviewerProfiles({}))
+      .then(ps => { if (!cancelled) setReviewerProfiles(Object.fromEntries(ps.map(p => [p.id, p]))) })
+      .catch(e => {
+        if (cancelled) return
+        describeError(e, 'Could not load reviewer names')
+        setReviewerProfiles({})
+      })
+    return () => { cancelled = true }
   }, [recentReviews])
 
   function dismissWelcome() {
@@ -680,8 +708,11 @@ export default function Home() {
               </div>
             </div>
 
-            {stats.bestAlbumId && (
-              <Link to={`/album/${stats.bestAlbumId}`} className="home-stat-best">
+            {(stats.bestTrackId || stats.bestAlbumId) && (
+              <Link
+                to={stats.bestTrackId ? `/track/${stats.bestTrackId}` : `/album/${stats.bestAlbumId}`}
+                className="home-stat-best"
+              >
                 <div
                   className="home-stat-best-art art-glow"
                   style={stats.bestAlbumImage ? ({ '--art': `url(${stats.bestAlbumImage})` } as React.CSSProperties) : undefined}

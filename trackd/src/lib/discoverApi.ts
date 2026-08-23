@@ -1,5 +1,12 @@
 import { supabase } from './supabase'
 import type { Rating } from './ratingsApi'
+import type { RatingFilterMode } from './ratingFilter'
+
+/** Does an aggregated album/track item belong in a type-scoped view? */
+function matchesType(itemType: 'album' | 'track', mode: RatingFilterMode): boolean {
+  if (mode === 'both') return true
+  return mode === 'songs' ? itemType === 'track' : itemType === 'album'
+}
 
 export interface TopRatedAlbum {
   albumId: string
@@ -56,8 +63,11 @@ export interface UserStats {
   avgRating: number
   topArtist: string | null
   topArtistCount: number
+  /** Display name of the highest-rated item — the song's title when it's a song. */
   bestAlbumName: string | null
   bestAlbumId: string | null
+  /** Set when the highest-rated item is a song, so it can link to /track/:id. */
+  bestTrackId: string | null
   bestAlbumImage: string | null
   bestAlbumRating: number
 }
@@ -161,7 +171,7 @@ export const discoverApi = {
 
   // Songs and albums with the most *new* ratings in the last `days` days —
   // trending by activity, not by average score.
-  async getTrending(limit = 12, days = 7): Promise<TrendingItem[]> {
+  async getTrending(limit = 12, days = 7, type: RatingFilterMode = 'both'): Promise<TrendingItem[]> {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
     const { data, error } = await supabase
       .from('ratings')
@@ -187,7 +197,10 @@ export const discoverApi = {
       byItem.set(key, cur)
     }
 
+    // Filtered before the slice, so a type-scoped row still fills up rather
+    // than showing whatever survived a cut made across both types.
     return [...byItem.values()]
+      .filter(i => matchesType(i.type, type))
       .sort((a, b) => b.ratingCount - a.ratingCount)
       .slice(0, limit)
   },
@@ -293,11 +306,19 @@ export const discoverApi = {
 
   // Latest ratings that actually have review text, newest first, one per
   // album so the row doesn't repeat the same record.
-  async getRecentlyReviewed(limit = 6): Promise<Rating[]> {
-    const { data, error } = await supabase
+  async getRecentlyReviewed(limit = 6, type: RatingFilterMode = 'both'): Promise<Rating[]> {
+    let q = supabase
       .from('ratings')
       .select()
       .not('review', 'is', null)
+
+    // Applied server-side rather than after the fetch: the limit below is an
+    // over-fetch window for de-duplication, so filtering afterwards would
+    // leave a type-scoped row short.
+    if (type === 'songs') q = q.not('spotify_track_id', 'is', null)
+    else if (type === 'albums') q = q.is('spotify_track_id', null)
+
+    const { data, error } = await q
       .order('created_at', { ascending: false })
       .limit(limit * 4)
 
@@ -318,7 +339,7 @@ export const discoverApi = {
 
   // Highest average rating among things rated *this calendar month*.
   // Albums and tracks compete in one ranked list.
-  async getTopRatedThisMonth(limit = 5, minRatings = 2): Promise<RankedItem[]> {
+  async getTopRatedThisMonth(limit = 5, minRatings = 2, type: RatingFilterMode = 'both'): Promise<RankedItem[]> {
     const now = new Date()
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
 
@@ -350,7 +371,7 @@ export const discoverApi = {
     }
 
     return [...byItem.values()]
-      .filter(i => i.ratingCount >= minRatings)
+      .filter(i => i.ratingCount >= minRatings && matchesType(i.type, type))
       .map(i => ({ ...i, avgRating: i.sum / i.ratingCount }))
       .sort((a, b) => b.avgRating - a.avgRating || b.ratingCount - a.ratingCount)
       .slice(0, limit)
@@ -360,18 +381,24 @@ export const discoverApi = {
   // Everything the "Your stats" card needs, from one read of the user's
   // own ratings. Returns zeroed stats rather than null so the card can
   // render a sensible empty state.
-  async getUserStats(userId: string): Promise<UserStats> {
-    const { data, error } = await supabase
+  async getUserStats(userId: string, type: RatingFilterMode = 'both'): Promise<UserStats> {
+    let q = supabase
       .from('ratings')
-      .select('album_id, album_name, album_artist, album_image, spotify_track_id, rating')
+      .select('album_id, album_name, album_artist, album_image, spotify_track_id, track_name, rating')
       .eq('user_id', userId)
+
+    if (type === 'songs') q = q.not('spotify_track_id', 'is', null)
+    else if (type === 'albums') q = q.is('spotify_track_id', null)
+
+    const { data, error } = await q
 
     if (error) throw error
     const rows = data ?? []
 
     const empty: UserStats = {
       totalRatings: 0, avgRating: 0, topArtist: null, topArtistCount: 0,
-      bestAlbumName: null, bestAlbumId: null, bestAlbumImage: null, bestAlbumRating: 0,
+      bestAlbumName: null, bestAlbumId: null, bestTrackId: null,
+      bestAlbumImage: null, bestAlbumRating: 0,
     }
     if (rows.length === 0) return empty
 
@@ -382,7 +409,6 @@ export const discoverApi = {
     for (const r of rows) {
       sum += r.rating
       artistCounts.set(r.album_artist, (artistCounts.get(r.album_artist) ?? 0) + 1)
-      // Prefer albums for "highest rated"; a track only wins if nothing else has
       if (!best || r.rating > best.rating) best = r
     }
 
@@ -392,13 +418,17 @@ export const discoverApi = {
       if (count > topArtistCount) { topArtist = artist; topArtistCount = count }
     }
 
+    // The highest-rated item can be a song, so name and link follow its type
+    // rather than always reading as an album.
+    const bestIsSong = Boolean(best?.spotify_track_id)
     return {
       totalRatings: rows.length,
       avgRating: sum / rows.length,
       topArtist,
       topArtistCount,
-      bestAlbumName: best?.album_name ?? null,
+      bestAlbumName: (bestIsSong ? best?.track_name : best?.album_name) ?? best?.album_name ?? null,
       bestAlbumId: best?.album_id ?? null,
+      bestTrackId: bestIsSong ? (best?.spotify_track_id ?? null) : null,
       bestAlbumImage: best?.album_image ?? null,
       bestAlbumRating: best?.rating ?? 0,
     }
