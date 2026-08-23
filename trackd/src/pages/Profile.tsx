@@ -195,10 +195,10 @@ function ProfileView({ user }: { user: User }) {
 
   const recentRatings = visibleRatings.slice(0, 5)
 
-  // Deliberately *not* filtered: this shelf is "Favorite Albums", links to
-  // /album/:id, and is album-only by definition — it shouldn't empty out
-  // when the list beside it is scoped to songs.
-  const favoriteAlbums = filterRatings(ratings, 'albums')
+  // Top 4 across songs *and* albums. Deliberately not scoped by the
+  // Albums/Songs toggle: this is an all-time showcase, so it stays put while
+  // the activity list beside it is filtered.
+  const favorites = ratings
     .slice()
     .sort((a, b) => b.rating - a.rating || new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
     .slice(0, 4)
@@ -289,27 +289,29 @@ function ProfileView({ user }: { user: User }) {
         </div>
       </div>
 
-      {/* Favorite albums */}
+      {/* Favorites — songs and albums together */}
       <div className="profile-section">
-        <p className="profile-section-heading">Favorite Albums</p>
+        <p className="profile-section-heading">Favorites</p>
         <div className="favorites-shelf">
           {Array.from({ length: 4 }).map((_, i) => {
-            const fav = favoriteAlbums[i]
+            const fav = favorites[i]
             if (!fav) {
               return (
-                <div key={i} className="favorites-slot" title="Rate more albums to fill this spot">
+                <div key={i} className="favorites-slot" title="Rate more music to fill this spot">
                   <PlusIcon />
                 </div>
               )
             }
+            const isSong = isSongRating(fav)
+            const name = isSong ? (fav.track_name ?? fav.album_name) : fav.album_name
             return (
               <Link
                 key={fav.id}
-                to={`/album/${fav.album_id}`}
+                to={isSong ? `/track/${fav.spotify_track_id}` : `/album/${fav.album_id}`}
                 className="favorites-album"
-                title={`${fav.album_name} — ${fav.rating} stars`}
+                title={`${name} — ${fav.rating} stars`}
               >
-                <AlbumArt src={fav.album_image} alt={fav.album_name} placeholderClassName="favorites-album-placeholder" />
+                <AlbumArt src={fav.album_image} alt={name} placeholderClassName="favorites-album-placeholder" />
                 <span className="favorites-album-rating">{fav.rating}★</span>
               </Link>
             )
