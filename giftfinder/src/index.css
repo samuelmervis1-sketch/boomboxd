@@ -24,6 +24,7 @@
   --gf-canvas: #faf8f5;
   --gf-canvas-sunk: #f1ece4;
   --gf-surface: #ffffff;
+  --gf-inset: #f4efe8;
   --gf-surface-glass: rgb(255 255 255 / 0.7);
   --gf-line: rgb(12 11 10 / 0.08);
 
@@ -51,6 +52,7 @@
     --gf-canvas: #0c0b0a;
     --gf-canvas-sunk: #060505;
     --gf-surface: #191614;
+    --gf-inset: #241f1c;
     --gf-surface-glass: rgb(25 22 20 / 0.72);
     --gf-line: rgb(245 242 237 / 0.1);
 
@@ -76,6 +78,7 @@
   --gf-canvas: #0c0b0a;
   --gf-canvas-sunk: #060505;
   --gf-surface: #191614;
+  --gf-inset: #241f1c;
   --gf-surface-glass: rgb(25 22 20 / 0.72);
   --gf-line: rgb(245 242 237 / 0.1);
 
@@ -100,6 +103,7 @@
   --color-canvas: var(--gf-canvas);
   --color-canvas-sunk: var(--gf-canvas-sunk);
   --color-surface: var(--gf-surface);
+  --color-inset: var(--gf-inset);
   --color-glass: var(--gf-surface-glass);
   --color-line: var(--gf-line);
 
