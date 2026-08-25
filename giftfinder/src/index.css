@@ -1,0 +1,222 @@
+@import "tailwindcss";
+
+/* Self-hosted via Fontsource — no third-party request on the critical path,
+   and the app renders identically offline. */
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource-variable/inter";
+
+/* ---------------------------------------------------------------------------
+   Gift Finder design system
+   ---------------------------------------------------------------------------
+   Every colour, size and shadow in the app comes from a token defined here.
+   Components never write a raw hex value — that's what keeps light and dark
+   honest, and what makes a palette change a one-file edit.
+
+   Themes are runtime CSS variables (so `[data-theme]` can override the OS
+   preference), mapped into Tailwind's namespace by `@theme inline` below.
+--------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces — warm paper, not white */
+  --gf-canvas: #faf8f5;
+  --gf-canvas-sunk: #f1ece4;
+  --gf-surface: #ffffff;
+  --gf-surface-glass: rgb(255 255 255 / 0.7);
+  --gf-line: rgb(12 11 10 / 0.08);
+
+  /* Ink */
+  --gf-ink: #0c0b0a;
+  --gf-ink-soft: #4a4541;
+  --gf-ink-faint: #8c837b;
+
+  /* Accent — one colour, used sparingly */
+  --gf-accent: #e2542b;
+  --gf-accent-press: #c4441f;
+  --gf-accent-tint: rgb(226 84 43 / 0.1);
+  --gf-accent-ink: #fffaf7;
+
+  /* Depth — soft and warm-tinted, never grey-black */
+  --gf-shadow-rest: 0 1px 2px rgb(60 40 30 / 0.05), 0 10px 26px -14px rgb(60 40 30 / 0.22);
+  --gf-shadow-lift: 0 2px 6px rgb(60 40 30 / 0.06), 0 28px 56px -22px rgb(60 40 30 / 0.34);
+  --gf-shadow-accent: 0 10px 30px -12px rgb(226 84 43 / 0.55);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --gf-canvas: #0c0b0a;
+    --gf-canvas-sunk: #060505;
+    --gf-surface: #191614;
+    --gf-surface-glass: rgb(25 22 20 / 0.72);
+    --gf-line: rgb(245 242 237 / 0.1);
+
+    --gf-ink: #f5f2ed;
+    --gf-ink-soft: #b3aaa2;
+    --gf-ink-faint: #7d746c;
+
+    /* Lifted a touch so the accent doesn't sink into a dark canvas */
+    --gf-accent: #ff6438;
+    --gf-accent-press: #e2542b;
+    --gf-accent-tint: rgb(255 100 56 / 0.14);
+    --gf-accent-ink: #170c07;
+
+    --gf-shadow-rest: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 26px -14px rgb(0 0 0 / 0.7);
+    --gf-shadow-lift: 0 2px 6px rgb(0 0 0 / 0.45), 0 28px 56px -22px rgb(0 0 0 / 0.85);
+    --gf-shadow-accent: 0 10px 30px -12px rgb(255 100 56 / 0.45);
+  }
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --gf-canvas: #0c0b0a;
+  --gf-canvas-sunk: #060505;
+  --gf-surface: #191614;
+  --gf-surface-glass: rgb(25 22 20 / 0.72);
+  --gf-line: rgb(245 242 237 / 0.1);
+
+  --gf-ink: #f5f2ed;
+  --gf-ink-soft: #b3aaa2;
+  --gf-ink-faint: #7d746c;
+
+  --gf-accent: #ff6438;
+  --gf-accent-press: #e2542b;
+  --gf-accent-tint: rgb(255 100 56 / 0.14);
+  --gf-accent-ink: #170c07;
+
+  --gf-shadow-rest: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 26px -14px rgb(0 0 0 / 0.7);
+  --gf-shadow-lift: 0 2px 6px rgb(0 0 0 / 0.45), 0 28px 56px -22px rgb(0 0 0 / 0.85);
+  --gf-shadow-accent: 0 10px 30px -12px rgb(255 100 56 / 0.45);
+}
+
+@theme inline {
+  --font-display: "Instrument Serif", ui-serif, Georgia, "Times New Roman", serif;
+  --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  --color-canvas: var(--gf-canvas);
+  --color-canvas-sunk: var(--gf-canvas-sunk);
+  --color-surface: var(--gf-surface);
+  --color-glass: var(--gf-surface-glass);
+  --color-line: var(--gf-line);
+
+  --color-ink: var(--gf-ink);
+  --color-ink-soft: var(--gf-ink-soft);
+  --color-ink-faint: var(--gf-ink-faint);
+
+  --color-accent: var(--gf-accent);
+  --color-accent-press: var(--gf-accent-press);
+  --color-accent-tint: var(--gf-accent-tint);
+  --color-accent-ink: var(--gf-accent-ink);
+
+  /* Display type: 44px on a phone, 92px on a wide desktop. */
+  --text-display: clamp(3.25rem, 1.4rem + 7.2vw, 5.75rem);
+  --text-display--line-height: 0.94;
+  --text-display--letter-spacing: -0.03em;
+
+  --text-title: clamp(1.875rem, 1.1rem + 3vw, 3.25rem);
+  --text-title--line-height: 1.02;
+  --text-title--letter-spacing: -0.025em;
+
+  --text-lead: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+  --text-lead--line-height: 1.5;
+
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1.1;
+  --text-micro--letter-spacing: 0.12em;
+
+  --shadow-rest: var(--gf-shadow-rest);
+  --shadow-lift: var(--gf-shadow-lift);
+  --shadow-accent: var(--gf-shadow-accent);
+
+  --radius-card: 1.5rem;
+  --radius-chip: 999px;
+}
+
+/* Lets a component opt into a dark-only tweak on the rare occasion tokens
+   can't express it. Covers both the OS preference and the manual override. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]) *, :root:not([data-theme="light"])) {
+      @slot;
+    }
+  }
+  &:where([data-theme="dark"] *, [data-theme="dark"]) {
+    @slot;
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--gf-canvas);
+    color: var(--gf-ink);
+    font-family: var(--font-sans);
+    font-synthesis-weight: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: var(--gf-accent);
+    color: var(--gf-accent-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gf-accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* Honour the OS setting globally — individual components don't each have to
+     remember to check it. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer base {
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+@utility glass {
+  background-color: var(--gf-surface-glass);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+}
+
+/* Optical correction: Instrument Serif sets a little light next to Inter at
+   large sizes, and its default tracking is loose for hero use. */
+@utility display-type {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
