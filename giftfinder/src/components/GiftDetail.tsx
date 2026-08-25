@@ -46,7 +46,7 @@ export function GiftDetail({ gift, name, onClose }: GiftDetailProps) {
         style={{ backgroundColor: 'var(--gf-surface)', boxShadow: 'var(--gf-shadow-lift)' }}
       >
         <motion.div layoutId={`image-${gift.name}`} className="relative aspect-16/10 overflow-hidden">
-          <GiftImage query={gift.imageQuery} seed={gift.name} alt={gift.name} />
+          <GiftImage query={gift.imageQuery} seed={gift.name} alt={gift.name} linkCredit />
         </motion.div>
 
         <div className="flex flex-col gap-5 p-7">

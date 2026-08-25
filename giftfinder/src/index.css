@@ -178,7 +178,6 @@
   :focus-visible {
     outline: 2px solid var(--gf-accent);
     outline-offset: 3px;
-    border-radius: 4px;
   }
 
   button {

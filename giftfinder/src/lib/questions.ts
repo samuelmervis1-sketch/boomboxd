@@ -144,6 +144,20 @@ export const QUESTIONS: Question[] = [
   },
 ]
 
+/**
+ * Where to drop someone back in — the first question still needing an answer,
+ * or the last question if they're all done. Restoring a saved session or
+ * bouncing off a failed request should not send you back to question one.
+ */
+export function resumeIndex(answers: Record<string, unknown>): number {
+  const first = QUESTIONS.findIndex((q) => {
+    if (q.optional) return false
+    const value = answers[q.id]
+    return Array.isArray(value) ? value.length === 0 : !value
+  })
+  return first === -1 ? QUESTIONS.length - 1 : first
+}
+
 /** True once every non-optional question has an answer. */
 export function isComplete(answers: Record<string, unknown>): boolean {
   return QUESTIONS.every((q) => {

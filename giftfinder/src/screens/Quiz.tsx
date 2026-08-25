@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { QUESTIONS } from '../lib/questions'
+import { QUESTIONS, resumeIndex } from '../lib/questions'
 import { asArray, fill, type Answers, type Question } from '../lib/types'
 import { QuizCard } from '../components/QuizCard'
 import { ProgressIndicator } from '../components/ProgressIndicator'
@@ -20,7 +20,7 @@ type QuizProps = {
 }
 
 export function Quiz({ name, answers, onAnswersChange, onComplete, onBackToStart }: QuizProps) {
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(() => resumeIndex(answers))
   const [direction, setDirection] = useState(1)
 
   const question = QUESTIONS[index]
